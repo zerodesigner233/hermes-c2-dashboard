@@ -1,0 +1,35 @@
+{% if res["items"] %}
+<p class="muted">共 {{ res.total }} 条 · 第 {{ res.page }} / {{ res.pages or 1 }} 页 · 每页 {{ res.page_size }} 条</p>
+<div style="overflow-x:auto">
+<table style="width:100%;border-collapse:collapse;font-size:13px">
+  <thead>
+    <tr>
+      <th align="left">单位</th><th align="left">岗位</th><th align="left">地区</th><th align="right">人数</th>
+      <th>应届</th><th>本科</th><th>专业口径</th><th align="left">截止</th><th align="left">来源</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for j in res["items"] %}
+    <tr>
+      <td>{{ j.unit }}</td>
+      <td>{{ j.name }}</td>
+      <td>{{ j.region }}</td>
+      <td align="right">{{ j.headcount if j.headcount is not none else '—' }}</td>
+      <td>{{ '✓' if j.fresh_ok else '—' }}</td>
+      <td>{{ '✓' if j.degree_ok else '—' }}</td>
+      <td>{% if j.major_unlimited %}专业不限{% endif %}{% if j.major_unlimited and j.major_cs %} / {% endif %}{% if j.major_cs %}计算机类{% endif %}{% if not j.major_unlimited and not j.major_cs %}—{% endif %}</td>
+      <td>{{ j.deadline or '待确认' }}{% if j.days_to_deadline is not none %}（{{ j.days_to_deadline }} 天）{% endif %}</td>
+      <td><a href="{{ j.source_url }}" target="_blank" rel="noopener">原文</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<div class="tabs" style="margin-top:10px">
+  {% if res.page > 1 %}<a href="/dashboard/jobs?{{ qs }}&page={{ res.page - 1 }}">← 上一页</a>{% endif %}
+  {% if res.pages and res.page < res.pages %}<a href="/dashboard/jobs?{{ qs }}&page={{ res.page + 1 }}">下一页 →</a>{% endif %}
+  <a href="/dashboard/jobs?{{ qs }}&page=1&page_size=50">每页 50</a>
+</div>
+{% else %}
+<p class="muted">没有符合条件的记录。可以放宽地区 / 学历 / 应届 / 专业条件。</p>
+{% endif %}

@@ -1,0 +1,2992 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Hermes Unified API (existing endpoints only)",
+    "version": "1.0.0",
+    "description": "从源码 FastAPI decorator 枚举的现有端点汇总（copilot/ingest/portal/dashboard/audio_analyzer web）。路径保持源码原样、不加服务前缀，按 tag 区分服务；同名路径（/、/healthz、/metrics）在 operation 内以 x-service-variants/description 说明各服务差异。认证现状：copilot/ingest 使用 X-Hermes-Role 请求头角色（viewer|user|admin）；portal 使用登录后签名的 hermes_session cookie；audio_analyzer Web 匿名；OAuth2 尚未实现（待建）。不包含任何源码中不存在的端点。"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "各服务按自身监听端口调用；OpenAPI 路径不含服务前缀"
+    }
+  ],
+  "tags": [
+    {
+      "name": "copilot",
+      "description": "services/copilot/hermes_copilot/api/main.py：受控招聘问答 Copilot；X-Hermes-Role 请求头角色（viewer|user|admin）"
+    },
+    {
+      "name": "ingest",
+      "description": "services/ingest/hermes_ingest/api/main.py：采集只读 API 与运维重放；X-Hermes-Role 请求头角色（viewer|user|admin）"
+    },
+    {
+      "name": "portal",
+      "description": "services/portal/portal/app.py：门户/商店/管理台；登录后签名 cookie（hermes_session），支付回调 HMAC，下载令牌"
+    },
+    {
+      "name": "dashboard",
+      "description": "services/portal/portal/dashboard/routes.py：C2 数据看板与 CSV 导出；复用 portal 会话与权限矩阵"
+    },
+    {
+      "name": "audio_analyzer",
+      "description": "services/audio_analyzer/hermes_audio_analyzer/web/app.py：D2 音频分析 Web 控制台；匿名访问（无鉴权）"
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "首页（portal 门户首页 / audio_analyzer Web 控制台，源码共用路径 /）",
+        "description": "匿名。portal：GET / 返回 home.html；audio_analyzer：GET / 返回内置控制台 index.html。两服务同路径同方法，按 tag 与 x-service-variants 区分。",
+        "tags": [
+          "portal",
+          "audio_analyzer"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "x-service-variants": [
+          {
+            "service": "portal",
+            "source": "services/portal/portal/app.py",
+            "handler": "home",
+            "auth": "anonymous",
+            "responses": {
+              "200": "text/html（home.html）"
+            }
+          },
+          {
+            "service": "audio_analyzer",
+            "source": "services/audio_analyzer/hermes_audio_analyzer/web/app.py",
+            "handler": "index",
+            "auth": "anonymous",
+            "responses": {
+              "200": "text/html（static/index.html）"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HTML 页面：portal home.html 或 audio_analyzer 控制台 index.html（匿名）",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "健康检查（copilot/ingest/portal/audio_analyzer 四服务共用路径）",
+        "description": "匿名，无鉴权。各服务返回自身健康 JSON：copilot {status,service,version,provider}；ingest HealthResponse {status,service,version}；portal {status,service,version}；audio_analyzer {status,samples_dir,sample_count}。",
+        "tags": [
+          "copilot",
+          "ingest",
+          "portal",
+          "audio_analyzer"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "x-service-variants": [
+          {
+            "service": "copilot",
+            "handler": "healthz",
+            "auth": "anonymous",
+            "response_example": {
+              "status": "ok",
+              "service": "copilot",
+              "version": "0.1.0",
+              "provider": "local_templates"
+            }
+          },
+          {
+            "service": "ingest",
+            "handler": "healthz",
+            "auth": "anonymous",
+            "response_example": {
+              "status": "ok",
+              "service": "ingest",
+              "version": "0.1.0"
+            }
+          },
+          {
+            "service": "portal",
+            "handler": "healthz",
+            "auth": "anonymous",
+            "response_example": {
+              "status": "ok",
+              "service": "portal",
+              "version": "0.1.0"
+            }
+          },
+          {
+            "service": "audio_analyzer",
+            "handler": "healthz",
+            "auth": "anonymous",
+            "response_example": {
+              "status": "ok",
+              "samples_dir": "<samples_dir>",
+              "sample_count": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "服务健康（匿名，200）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "Prometheus 文本指标（仅 admin；copilot/ingest 用角色头，portal 用会话 cookie）",
+        "description": "copilot 与 ingest：需要 X-Hermes-Role: admin（Permission.ADMIN，min_role=admin）；缺省/空 401 UNAUTHENTICATED，非 admin 403 PERMISSION_DENIED；返回 text/plain Prometheus 文本。portal：需要已登录会话且角色 admin（Permission.ADMIN，html=False）；无会话 401 JSON，非 admin 403。",
+        "tags": [
+          "copilot",
+          "ingest",
+          "portal"
+        ],
+        "security": [
+          {
+            "HermesRoleHeader": []
+          },
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "X-Hermes-Role(admin) 或 portal hermes_session(admin)",
+        "responses": {
+          "200": {
+            "description": "Prometheus text/plain; version=0.0.4; charset=utf-8（admin）",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/tools": {
+      "get": {
+        "summary": "列出 Copilot 受控工具 schema（viewer 及以上）",
+        "description": "认证：X-Hermes-Role 请求头（viewer|user|admin）；权限 Permission.QUERY，min_role=viewer。缺省/空请求头 401 UNAUTHENTICATED；权限不足或未知角色 403 PERMISSION_DENIED。",
+        "tags": [
+          "copilot"
+        ],
+        "security": [
+          {
+            "HermesRoleHeader": []
+          }
+        ],
+        "x-auth": "X-Hermes-Role",
+        "responses": {
+          "200": {
+            "description": "工具清单 {count, tools:[ToolSpec...]}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "count",
+                    "tools"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "tools": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/ask": {
+      "post": {
+        "summary": "受控招聘问答（结构化 SQL + 原文引用 / 拒答 / 澄清）",
+        "description": "认证：X-Hermes-Role 请求头（viewer|user|admin）；Permission.QUERY，min_role=viewer。回答必须携带 row_id + source_url 引用，否则拒答；超范围问题 refusal=true/refusal_reason=OUT_OF_SCOPE；缺槽位 needs_clarification=true。",
+        "tags": [
+          "copilot"
+        ],
+        "security": [
+          {
+            "HermesRoleHeader": []
+          }
+        ],
+        "x-auth": "X-Hermes-Role",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "问答响应（含拒答/澄清结构）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidParams"
+          }
+        }
+      }
+    },
+    "/eval/run": {
+      "post": {
+        "summary": "运行 smoke 离线评测（仅 admin，Permission.EVAL_RUN）",
+        "description": "认证：X-Hermes-Role 请求头；Permission.EVAL_RUN，min_role=admin。缺省/空 401，非 admin 403。执行内置 smoke 用例并写审计 eval.run。",
+        "tags": [
+          "copilot"
+        ],
+        "security": [
+          {
+            "HermesRoleHeader": []
+          }
+        ],
+        "x-auth": "X-Hermes-Role",
+        "responses": {
+          "200": {
+            "description": "评测摘要 {suite,provider,total,answered,refused,with_citations,citation_rate,p95_ms,cases}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "suite": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "answered": {
+                      "type": "integer"
+                    },
+                    "refused": {
+                      "type": "integer"
+                    },
+                    "with_citations": {
+                      "type": "integer"
+                    },
+                    "citation_rate": {
+                      "type": "number"
+                    },
+                    "p95_ms": {
+                      "type": "number"
+                    },
+                    "cases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/jobs": {
+      "get": {
+        "summary": "岗位筛选查询（只读，viewer 及以上）",
+        "description": "认证：X-Hermes-Role 请求头；Permission.QUERY，min_role=viewer。筛选参数走白名单绑定查询；布尔参数接受 true/false/1/0/yes/no/y/n/on/off；active/is_active 接受 all/any/* 关闭在报过滤；include_expired=true 等价关闭在报过滤。非法布尔值 422 INVALID_PARAM；limit 1..500、offset>=0。",
+        "tags": [
+          "ingest"
+        ],
+        "security": [
+          {
+            "HermesRoleHeader": []
+          }
+        ],
+        "x-auth": "X-Hermes-Role",
+        "parameters": [
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "degree_ok",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "fresh_ok",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "major_unlimited",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "major_cs",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "include_expired",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "岗位列表与口径字段（items/total/count/limit/offset/filters/data_as_of/criteria/criteria_notes/definitions）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidParams"
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "summary": "采集统计汇总（只读，viewer 及以上）",
+        "description": "认证：X-Hermes-Role 请求头；Permission.QUERY，min_role=viewer。返回公告/岗位统计、按 source/region 分布、死信数与口径定义。",
+        "tags": [
+          "ingest"
+        ],
+        "security": [
+          {
+            "HermesRoleHeader": []
+          }
+        ],
+        "x-auth": "X-Hermes-Role",
+        "responses": {
+          "200": {
+            "description": "StatsResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/reports/latest": {
+      "get": {
+        "summary": "最新采集质量报告（只读，viewer 及以上）",
+        "description": "认证：X-Hermes-Role 请求头；Permission.QUERY，min_role=viewer。",
+        "tags": [
+          "ingest"
+        ],
+        "security": [
+          {
+            "HermesRoleHeader": []
+          }
+        ],
+        "x-auth": "X-Hermes-Role",
+        "responses": {
+          "200": {
+            "description": "ReportResponse（report_id=latest, report_type=ingest_latest）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/ops/replay": {
+      "post": {
+        "summary": "重放死信队列（仅 admin，Permission.OPS_REPLAY）",
+        "description": "认证：X-Hermes-Role 请求头；Permission.OPS_REPLAY，min_role=admin。逐条重放 open 死信并写审计 ops.replay。",
+        "tags": [
+          "ingest"
+        ],
+        "security": [
+          {
+            "HermesRoleHeader": []
+          }
+        ],
+        "x-auth": "X-Hermes-Role",
+        "responses": {
+          "200": {
+            "description": "ReplayResponse（ok/failed/replayed/resolved/remaining_open/request_id/data_as_of/criteria/definitions）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/ops/reindex": {
+      "post": {
+        "summary": "重建进程内检索索引快照（仅 admin，Permission.OPS_REPLAY）",
+        "description": "认证：X-Hermes-Role 请求头；Permission.OPS_REPLAY，min_role=admin。只刷新进程内 search_index 快照，不写业务表；写审计 ops.reindex。",
+        "tags": [
+          "ingest"
+        ],
+        "security": [
+          {
+            "HermesRoleHeader": []
+          }
+        ],
+        "x-auth": "X-Hermes-Role",
+        "responses": {
+          "200": {
+            "description": "ReindexResponse（reindexed/index/announcements/positions/request_id/data_as_of/criteria/definitions）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReindexResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/login": {
+      "get": {
+        "summary": "登录页（portal，匿名）",
+        "description": "认证：匿名。参数 next 仅允许站内绝对路径（以单 / 开头，非 //，不含反斜杠），否则回退 /dashboard。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "parameters": [
+          {
+            "name": "next",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "/dashboard"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "login.html 登录页",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "提交登录（portal，表单 username/password/next；签发 hermes_session cookie）",
+        "description": "认证：匿名。成功 302 跳转到站内安全 next 并 Set-Cookie hermes_session（HttpOnly, SameSite=Lax, path=/；开发账号默认 admin/admin123、user/user123、viewer/viewer123）；失败 302 → /login?error=1 并写审计 auth.login_failed。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "next": {
+                    "type": "string",
+                    "default": "/dashboard"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "302": {
+            "description": "成功跳转安全 next（Set-Cookie hermes_session）或失败跳转 /login?error=1"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidParams"
+          }
+        }
+      }
+    },
+    "/logout": {
+      "post": {
+        "summary": "登出（portal，清除 hermes_session cookie 并 302 → /login）",
+        "description": "认证：匿名（若带有效会话则写审计 auth.logout）。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "responses": {
+          "302": {
+            "description": "跳转 /login 并删除 hermes_session cookie"
+          }
+        }
+      }
+    },
+    "/static/htmx.min.js": {
+      "get": {
+        "summary": "本地 vendored HTMX 静态资源（portal，匿名）",
+        "description": "认证：匿名。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "responses": {
+          "200": {
+            "description": "application/javascript 静态文件",
+            "content": {
+              "application/javascript": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/static/app.css": {
+      "get": {
+        "summary": "门户样式表（portal，匿名）",
+        "description": "认证：匿名。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "responses": {
+          "200": {
+            "description": "text/css; charset=utf-8 静态文件",
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cases": {
+      "get": {
+        "summary": "作品案例列表页（portal，匿名）",
+        "description": "认证：匿名。展示 A1 / B1 / D2 案例入口。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "responses": {
+          "200": {
+            "description": "cases/index.html",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cases/{slug}": {
+      "get": {
+        "summary": "作品案例详情页（portal，匿名）",
+        "description": "认证：匿名。slug 截断至 40 字符；未知 slug 仍返回 HTML 模板但状态码 404。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "cases/detail.html（命中 slug）",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "未知 slug：cases/detail.html，状态码 404",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/store": {
+      "get": {
+        "summary": "商店商品列表页（portal，匿名）",
+        "description": "认证：匿名。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "responses": {
+          "200": {
+            "description": "store/list.html",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/store/products/{product_id}": {
+      "get": {
+        "summary": "商品详情页（portal，匿名）",
+        "description": "认证：匿名。product_id 截断至 40 字符。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "store/detail.html",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/store/orders": {
+      "post": {
+        "summary": "创建订单（portal，登录 USER 及以上；支持 JSON 或表单）",
+        "description": "认证：hermes_session 会话；Permission.QUERY，min_role=user。JSON 请求体 {\"product_id\":\"...\"}：匿名 401 JSON，viewer 403，user/admin 201 返回订单。表单请求：匿名 302 跳 /login?next=...，viewer 403，user/admin 303 跳 /store/mock-pay/{order_no}。非法 product_id 422 INVALID_PARAMS，商品不存在 404 PRODUCT_NOT_FOUND。",
+        "tags": [
+          "portal"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderCreateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "product_id"
+                ],
+                "properties": {
+                  "product_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "JSON 订单已创建（user/admin）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "表单请求且匿名：跳转 /login?next=..."
+          },
+          "303": {
+            "description": "表单请求且 user/admin：跳转 /store/mock-pay/{order_no}"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "404 PRODUCT_NOT_FOUND：商品不存在或已下架",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidParams"
+          }
+        }
+      }
+    },
+    "/store/mock-pay/{order_no}": {
+      "get": {
+        "summary": "模拟支付页（portal，登录 USER 及以上且仅订单本人或 admin）",
+        "description": "认证：hermes_session 会话；Permission.QUERY，min_role=user；session+owner 校验（非本人非 admin 403 FORBIDDEN）。匿名 401（Accept 含 text/html 时 302 跳登录）。",
+        "tags": [
+          "portal"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "store/mock_pay.html 模拟支付页",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "404 ORDER_NOT_FOUND：订单不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/store/mock-pay/{order_no}/confirm": {
+      "post": {
+        "summary": "提交模拟支付结果（portal，登录 USER 及以上订单本人或 admin）",
+        "description": "认证：hermes_session 会话；Permission.QUERY，min_role=user；session+owner。表单字段 outcome ∈ {paid, failed}，event_id 需匹配 ^[A-Za-z0-9_-]{4,80}$；非法参数返回 HTML 422 error_code=INVALID_PARAMS；非法状态跳转 409 ILLEGAL_TRANSITION；paid 成功返回 download.html 并（首次）签发下载令牌，failed 返回 mock_pay.html 且订单转 CANCELLED。",
+        "tags": [
+          "portal"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "outcome",
+                  "event_id"
+                ],
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "paid",
+                      "failed"
+                    ]
+                  },
+                  "event_id": {
+                    "type": "string",
+                    "minLength": 4,
+                    "maxLength": 80,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "HTML 结果页：paid → download.html；failed → mock_pay.html（已模拟支付失败）",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "404 ORDER_NOT_FOUND：订单不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409 ILLEGAL_TRANSITION：非法状态跳转（HTML 错误页）",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422 INVALID_PARAMS：outcome 非 paid/failed 或 event_id 格式非法（HTML 错误页）",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/store/orders/{order_no}": {
+      "get": {
+        "summary": "订单详情（portal，登录 USER 及以上且仅本人或 admin）",
+        "description": "认证：hermes_session 会话；Permission.QUERY，min_role=user；session+owner。Accept 含 text/html 返回 order_detail.html，否则返回订单 JSON。",
+        "tags": [
+          "portal"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "订单详情（HTML 或 JSON：order_no/user_id/product_id/amount_cents/state/refund_from_state/created_at/paid_at/delivered_at）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              },
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "404 ORDER_NOT_FOUND：订单不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/store/payments/webhook": {
+      "post": {
+        "summary": "支付回调（portal，HMAC 验签 + 幂等 + 状态机 + 下载令牌签发）",
+        "description": "认证：HMAC 验签而非会话。必须带头 X-Pay-Timestamp（unix 秒）与 X-Pay-Signature=hex(HMAC_SHA256(HERMES_PAY_SECRET, f\"{timestamp}.{raw_body}\"))；时间窗 ±300s；先验签后解析。body ≤64KB 的 JSON 对象 {event_id, order_no, status ∈ paid|failed, amount_cents>0, paid_at?}。同一 event_id 重放幂等（duplicate=true, fulfilled=false）。",
+        "tags": [
+          "portal"
+        ],
+        "security": [
+          {
+            "PayWebhookSignature": [],
+            "PayWebhookTimestamp": []
+          }
+        ],
+        "x-auth": "hmac",
+        "parameters": [
+          {
+            "name": "X-Pay-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "unix 秒时间戳，允许 ±300s"
+          },
+          {
+            "name": "X-Pay-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "hex(HMAC_SHA256(secret, \"{timestamp}.{raw_body}\"))"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentWebhookRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "回调处理结果（ok/event_id/order_no/state/status/fulfilled/duplicate，首次支付成功附带 download_token/download_url）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentWebhookResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "400 STALE_TIMESTAMP：时间戳非整数或超出 ±300s 时间窗",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401 INVALID_SIGNATURE：缺少或错误的 X-Pay-Timestamp / X-Pay-Signature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404 ORDER_NOT_FOUND：回调订单不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409 ILLEGAL_TRANSITION：非法状态跳转（含已关闭订单晚到支付）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422 INVALID_PARAMS：body 为空/超大/非 JSON/字段非法/金额不匹配",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/store/download/{token}": {
+      "get": {
+        "summary": "下载令牌兑换文件（portal，凭路径令牌而非会话）",
+        "description": "认证：下载令牌（token 仅存 sha256，72h 过期，最多 5 次，可撤销）。校验顺序：不存在 404 TOKEN_NOT_FOUND → 已撤销 410 TOKEN_REVOKED → 过期 410 TOKEN_EXPIRED → 超次 429 TOKEN_LIMIT；HTML 请求返回 download.html 错误页，否则 HermesError JSON。",
+        "tags": [
+          "portal"
+        ],
+        "security": [],
+        "x-auth": "download_token",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "文件内容 application/octet-stream（下载成功后写审计 download.served）",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404 TOKEN_NOT_FOUND：令牌不存在或对应订单/商品/文件缺失",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "410 TOKEN_EXPIRED / TOKEN_REVOKED：令牌过期或已撤销",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429 TOKEN_LIMIT：下载次数已达上限（默认 5 次）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin": {
+      "get": {
+        "summary": "管理台首页（portal，仅 admin）",
+        "description": "认证：hermes_session 会话；Permission.ADMIN，min_role=admin。匿名 401（HTML 请求 302 跳登录），非 admin 403。",
+        "tags": [
+          "portal"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "responses": {
+          "200": {
+            "description": "admin.html（section=overview）",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/admin/orders": {
+      "get": {
+        "summary": "管理台订单列表（portal，仅 admin，Permission.ORDERS_MANAGE）",
+        "description": "认证：hermes_session 会话；Permission.ORDERS_MANAGE，min_role=admin。",
+        "tags": [
+          "portal"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "responses": {
+          "200": {
+            "description": "admin.html（section=orders）",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/admin/orders/{order_no}/confirm": {
+      "post": {
+        "summary": "管理员手动确认支付并交付（portal，仅 admin，Permission.ORDERS_MANAGE）",
+        "description": "认证：hermes_session 会话；Permission.ORDERS_MANAGE，min_role=admin。对 PENDING_PAYMENT 订单执行 ADMIN_MARK_PAID → PAID → FULFILL → DELIVERED，并按需签发下载令牌；非法状态 409 ILLEGAL_TRANSITION。",
+        "tags": [
+          "portal"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{order_no, state, previous_state, download_token?, download_url?}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "order_no",
+                    "state",
+                    "previous_state"
+                  ],
+                  "properties": {
+                    "order_no": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING_PAYMENT",
+                        "PAID",
+                        "DELIVERED",
+                        "REFUND_REQUESTED",
+                        "REFUNDED",
+                        "CANCELLED",
+                        "EXPIRED"
+                      ]
+                    },
+                    "previous_state": {
+                      "type": "string"
+                    },
+                    "download_token": {
+                      "type": "string"
+                    },
+                    "download_url": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "404 ORDER_NOT_FOUND：订单不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409 ILLEGAL_TRANSITION：当前状态不允许 ADMIN_MARK_PAID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orders/{order_no}/refund": {
+      "post": {
+        "summary": "管理员退款并撤销令牌（portal，仅 admin，Permission.ORDERS_MANAGE）",
+        "description": "认证：hermes_session 会话；Permission.ORDERS_MANAGE，min_role=admin。对 PAID/DELIVERED 订单执行 ADMIN_REFUND → REFUNDED 并撤销该订单全部下载令牌；非法状态 409 ILLEGAL_TRANSITION。",
+        "tags": [
+          "portal"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{order_no, state, previous_state, revoked_tokens}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "order_no",
+                    "state",
+                    "previous_state",
+                    "revoked_tokens"
+                  ],
+                  "properties": {
+                    "order_no": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING_PAYMENT",
+                        "PAID",
+                        "DELIVERED",
+                        "REFUND_REQUESTED",
+                        "REFUNDED",
+                        "CANCELLED",
+                        "EXPIRED"
+                      ]
+                    },
+                    "previous_state": {
+                      "type": "string"
+                    },
+                    "revoked_tokens": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "404 ORDER_NOT_FOUND：订单不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409 ILLEGAL_TRANSITION：当前状态不允许 ADMIN_REFUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "summary": "数据看板总览（portal/dashboard，viewer 及以上）",
+        "description": "认证：hermes_session 会话；Permission.QUERY，min_role=viewer。无会话时：Accept 含 text/html → 302 跳 /login?next=...，否则 401 JSON；权限不足 403。",
+        "tags": [
+          "portal",
+          "dashboard"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "responses": {
+          "200": {
+            "description": "dashboard/overview.html（指标 + 内联 SVG 趋势）",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "匿名 HTML 请求跳转 /login?next=/dashboard"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/dashboard/jobs": {
+      "get": {
+        "summary": "看板岗位筛选（portal/dashboard，viewer 及以上，支持 HTMX 局部刷新）",
+        "description": "认证：hermes_session 会话；Permission.QUERY，min_role=viewer。Accept/头 hx-request: true 时返回局部表格 _jobs_table.html。region 最长 20 字；page/page_size 必须为整数，否则 422 INVALID_PARAM。",
+        "tags": [
+          "portal",
+          "dashboard"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "parameters": [
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "degree",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "major_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "any"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "dashboard/jobs.html 或 HTMX 局部 dashboard/_jobs_table.html",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "匿名 HTML 请求跳转 /login?next=/dashboard/jobs"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidParams"
+          }
+        }
+      }
+    },
+    "/dashboard/criteria": {
+      "get": {
+        "summary": "口径说明页（portal/dashboard，viewer 及以上）",
+        "description": "认证：hermes_session 会话；Permission.QUERY，min_role=viewer。",
+        "tags": [
+          "portal",
+          "dashboard"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "responses": {
+          "200": {
+            "description": "dashboard/criteria.html（口径卡片）",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "匿名 HTML 请求跳转 /login?next=/dashboard/criteria"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/dashboard/export.csv": {
+      "get": {
+        "summary": "导出岗位 CSV（portal/dashboard，user/admin 可导出；viewer 403）",
+        "description": "认证：hermes_session 会话；Permission.EXPORT，min_role=user（按 DES-02 权限矩阵 export ∈ {user,admin}）。每次导出写审计 dashboard.export；筛选参数非法 422 INVALID_PARAM。",
+        "tags": [
+          "portal",
+          "dashboard"
+        ],
+        "security": [
+          {
+            "PortalSessionCookie": []
+          }
+        ],
+        "x-auth": "PortalSessionCookie",
+        "parameters": [
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "degree",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "major_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "any"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/csv; charset=utf-8（Content-Disposition: attachment; filename=\"hermes-jobs.csv\"）",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "匿名 HTML 请求跳转 /login?next=/dashboard/export.csv"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidParams"
+          }
+        }
+      }
+    },
+    "/api/samples": {
+      "get": {
+        "summary": "列出可用音频样本与默认阈值（audio_analyzer Web，匿名）",
+        "description": "认证：匿名（本机分析工具无鉴权）。",
+        "tags": [
+          "audio_analyzer"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "responses": {
+          "200": {
+            "description": "{samples:[{name,size_bytes}], default_thresholds:{...}}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "samples",
+                    "default_thresholds"
+                  ],
+                  "properties": {
+                    "samples": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "size_bytes"
+                        ],
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "size_bytes": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "default_thresholds": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/analyze": {
+      "post": {
+        "summary": "分析单个音频样本（audio_analyzer Web，匿名）",
+        "description": "认证：匿名。name 必须是 samples_dir 下的音频文件名（禁止路径分隔/遍历），返回 AudioReport；不存在或分析失败 400 {ok:false,error}；body 校验失败由 FastAPI 默认 422。",
+        "tags": [
+          "audio_analyzer"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioAnalyzeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ok:true, report: AudioReport}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioAnalyzeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "{ok:false, error}：样本不存在、非音频或分析失败",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "error"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FastAPI 请求体校验失败（默认 422 detail）"
+          }
+        }
+      }
+    },
+    "/api/compare": {
+      "post": {
+        "summary": "对比两个样本并按阈值判定（audio_analyzer Web，匿名）",
+        "description": "认证：匿名。baseline/current 为样本名，thresholds 省略用默认阈值；样本不存在/分析失败/阈值形状错误返回 400 {ok:false,error}；body 校验失败 422。",
+        "tags": [
+          "audio_analyzer"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudioCompareRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "{ok:true, compare: CompareResult}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioCompareResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "{ok:false, error}：样本不存在/分析失败/阈值格式错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "error"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        false
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "FastAPI 请求体校验失败（默认 422 detail）"
+          }
+        }
+      }
+    },
+    "/api/selftest": {
+      "post": {
+        "summary": "内置自检（audio_analyzer Web，匿名）",
+        "description": "认证：匿名。分析首个可读样本、校验 stable_hash、阈值告警路径；自检失败仍返回 HTTP 200 且 ok=false。",
+        "tags": [
+          "audio_analyzer"
+        ],
+        "security": [],
+        "x-auth": "anonymous",
+        "responses": {
+          "200": {
+            "description": "{ok: boolean, checks:[{name,ok,detail}]}",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelftestResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "HermesRoleHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Hermes-Role",
+        "description": "开发阶角色请求头（非 OAuth2；OAuth2/JWT 待建）。取值枚举 viewer|user|admin；缺省或空串 → 401 UNAUTHENTICATED；权限或 min_role 不足、未知角色 → 403 PERMISSION_DENIED。"
+      },
+      "PortalSessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "hermes_session",
+        "description": "portal 登录（POST /login）后签发的 HMAC-SHA256 无状态会话 cookie（HttpOnly, SameSite=Lax, 默认 TTL 8h）；缺失/无效 → 401（JSON）或部分 HTML 路由 302 → /login。"
+      },
+      "PayWebhookSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Pay-Signature",
+        "description": "hex(HMAC_SHA256(secret, f\"{X-Pay-Timestamp}.{raw_body}\"))，与 X-Pay-Timestamp 同时校验。"
+      },
+      "PayWebhookTimestamp": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Pay-Timestamp",
+        "description": "unix 秒时间戳，允许 ±300s 时间窗。"
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "401 UNAUTHENTICATED：缺少或为空的 X-Hermes-Role 请求头（API 服务），或 portal 无有效 hermes_session 会话",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "403 PERMISSION_DENIED：角色权限或 min_role 门槛不足；未知角色同样返回 403",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "InvalidParams": {
+        "description": "422 INVALID_PARAM / INVALID_PARAMS：请求参数校验失败",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "统一错误码（UNAUTHENTICATED/PERMISSION_DENIED/INVALID_PARAM/INVALID_PARAMS/TIMEOUT/DB_UNAVAILABLE/NOT_FOUND/METHOD_NOT_ALLOWED/ILLEGAL_TRANSITION 等）"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "version"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "samples_dir": {
+            "type": "string"
+          },
+          "sample_count": {
+            "type": "integer"
+          }
+        }
+      },
+      "AskRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "自然语言问题（≤200 字）"
+          }
+        }
+      },
+      "Citation": {
+        "type": "object",
+        "required": [
+          "row_id",
+          "source_url"
+        ],
+        "properties": {
+          "row_id": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          }
+        }
+      },
+      "AskResponse": {
+        "type": "object",
+        "required": [
+          "question",
+          "text",
+          "refusal",
+          "citations"
+        ],
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "template_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "template_key": {
+            "type": "string",
+            "nullable": true
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            }
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "refusal": {
+            "type": "boolean"
+          },
+          "refusal_reason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "OUT_OF_SCOPE",
+              "NO_EVIDENCE"
+            ]
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "data_as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "total_count": {
+            "type": "integer"
+          },
+          "needs_clarification": {
+            "type": "boolean"
+          },
+          "missing_slots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "JobItem": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "row_id",
+          "source_url",
+          "source",
+          "unit",
+          "name",
+          "degree_ok",
+          "fresh_ok",
+          "major_unlimited",
+          "major_cs",
+          "match",
+          "data_as_of"
+        ],
+        "properties": {
+          "row_id": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "headcount": {
+            "type": "integer",
+            "nullable": true
+          },
+          "education_raw": {
+            "type": "string",
+            "nullable": true
+          },
+          "major_raw": {
+            "type": "string",
+            "nullable": true
+          },
+          "target_raw": {
+            "type": "string",
+            "nullable": true
+          },
+          "degree_ok": {
+            "type": "boolean"
+          },
+          "fresh_ok": {
+            "type": "boolean"
+          },
+          "major_unlimited": {
+            "type": "boolean"
+          },
+          "major_cs": {
+            "type": "boolean"
+          },
+          "match": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "publish_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "deadline": {
+            "type": "string",
+            "nullable": true
+          },
+          "days_to_deadline": {
+            "type": "integer",
+            "nullable": true
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "needs_manual_review": {
+            "type": "boolean"
+          },
+          "first_seen": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_seen": {
+            "type": "string",
+            "nullable": true
+          },
+          "data_as_of": {
+            "type": "string"
+          }
+        }
+      },
+      "JobsResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "count",
+          "limit",
+          "offset",
+          "filters",
+          "data_as_of",
+          "criteria",
+          "criteria_notes",
+          "definitions"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobItem"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "filters": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "data_as_of": {
+            "type": "string"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "criteria_notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "definitions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StatsResponse": {
+        "type": "object",
+        "required": [
+          "announcements",
+          "positions",
+          "active_announcements",
+          "active_positions",
+          "match_positions",
+          "degree_ok_positions",
+          "fresh_ok_positions",
+          "major_unlimited_positions",
+          "major_cs_positions",
+          "dead_letters_open",
+          "dead_letters_total",
+          "by_source",
+          "by_region",
+          "generated_at",
+          "data_as_of",
+          "criteria",
+          "criteria_notes",
+          "definitions"
+        ],
+        "properties": {
+          "announcements": {
+            "type": "integer"
+          },
+          "positions": {
+            "type": "integer"
+          },
+          "active_announcements": {
+            "type": "integer"
+          },
+          "active_positions": {
+            "type": "integer"
+          },
+          "match_positions": {
+            "type": "integer"
+          },
+          "degree_ok_positions": {
+            "type": "integer"
+          },
+          "fresh_ok_positions": {
+            "type": "integer"
+          },
+          "major_unlimited_positions": {
+            "type": "integer"
+          },
+          "major_cs_positions": {
+            "type": "integer"
+          },
+          "needs_manual_review_announcements": {
+            "type": "integer"
+          },
+          "dead_letters_open": {
+            "type": "integer"
+          },
+          "dead_letters_total": {
+            "type": "integer"
+          },
+          "by_source": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            }
+          },
+          "by_region": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            }
+          },
+          "generated_at": {
+            "type": "string"
+          },
+          "data_as_of": {
+            "type": "string"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "criteria_notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "definitions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReportResponse": {
+        "type": "object",
+        "required": [
+          "report_id",
+          "report_type",
+          "generated_at",
+          "data_as_of",
+          "summary",
+          "totals"
+        ],
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "enum": [
+              "latest"
+            ]
+          },
+          "report_type": {
+            "type": "string",
+            "enum": [
+              "ingest_latest"
+            ]
+          },
+          "generated_at": {
+            "type": "string"
+          },
+          "data_as_of": {
+            "type": "string"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "criteria_notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "definitions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "by_source": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "by_region": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "dead_letters": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "quality": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ReplayResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "failed",
+          "replayed",
+          "resolved",
+          "remaining_open",
+          "request_id",
+          "data_as_of"
+        ],
+        "properties": {
+          "ok": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "replayed": {
+            "type": "integer"
+          },
+          "resolved": {
+            "type": "integer"
+          },
+          "remaining_open": {
+            "type": "integer"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "data_as_of": {
+            "type": "string"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "criteria_notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "definitions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReindexResponse": {
+        "type": "object",
+        "required": [
+          "reindexed",
+          "index",
+          "announcements",
+          "positions",
+          "request_id",
+          "data_as_of"
+        ],
+        "properties": {
+          "reindexed": {
+            "type": "integer"
+          },
+          "index": {
+            "type": "string",
+            "enum": [
+              "positions"
+            ]
+          },
+          "announcements": {
+            "type": "integer"
+          },
+          "positions": {
+            "type": "integer"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "data_as_of": {
+            "type": "string"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "criteria_notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "definitions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OrderCreateRequest": {
+        "type": "object",
+        "required": [
+          "product_id"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderResponse": {
+        "type": "object",
+        "required": [
+          "order_no",
+          "product_id",
+          "amount_cents",
+          "state"
+        ],
+        "properties": {
+          "order_no": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string"
+          },
+          "amount_cents": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PAID",
+              "DELIVERED",
+              "REFUND_REQUESTED",
+              "REFUNDED",
+              "CANCELLED",
+              "EXPIRED"
+            ]
+          },
+          "refund_from_state": {
+            "type": "string",
+            "nullable": true
+          },
+          "pay_url": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "paid_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "delivered_at": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "PaymentWebhookRequest": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "order_no",
+          "status",
+          "amount_cents"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "order_no": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "failed"
+            ]
+          },
+          "amount_cents": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "paid_at": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentWebhookResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "event_id",
+          "order_no",
+          "state",
+          "status",
+          "fulfilled",
+          "duplicate"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "event_id": {
+            "type": "string"
+          },
+          "order_no": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PAID",
+              "DELIVERED",
+              "REFUND_REQUESTED",
+              "REFUNDED",
+              "CANCELLED",
+              "EXPIRED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "applied",
+              "duplicate_payment_ignored"
+            ]
+          },
+          "fulfilled": {
+            "type": "boolean"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "download_token": {
+            "type": "string"
+          },
+          "download_url": {
+            "type": "string"
+          }
+        }
+      },
+      "AudioAnalyzeRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "AudioCompareRequest": {
+        "type": "object",
+        "required": [
+          "baseline",
+          "current"
+        ],
+        "properties": {
+          "baseline": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          },
+          "thresholds": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number"
+              }
+            },
+            "nullable": true
+          }
+        }
+      },
+      "AudioAnalyzeResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "report"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "report": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "AudioReport（schema_version / metrics / stable_hash 等，见 report.schema.json）"
+          }
+        }
+      },
+      "AudioCompareResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "compare"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "compare": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "CompareResult（ok / breaches 等，见 audio_metrics 契约）"
+          }
+        }
+      },
+      "SelftestResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "checks"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "ok"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

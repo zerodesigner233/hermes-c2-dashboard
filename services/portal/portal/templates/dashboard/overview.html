@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}数据看板 · hermes portal{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <header class="mb-6">
+    <h1 class="page-title">数据看板</h1>
+    <p class="muted">数据截至 {{ m.data_as_of or '—' }} · 在报 {{ m.total_active }} 条 · 待人工确认 {{ m.needs_review }} 条</p>
+  </header>
+
+  <!-- 关键指标卡片网格 -->
+  <div class="grid grid-4 mb-6">
+    <div class="card">
+      <div class="card-header">
+        <span class="muted">在报岗位</span>
+        <div class="price">{{ m.total_active }}</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="muted">计算机可报</span>
+        <div class="price-sm">{{ m.match_count }}</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="muted">近 7 天新增</span>
+        <div class="price">{{ m.new_7d }}</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <span class="muted">7 天内截止</span>
+        <div class="price">{{ m.expiring_7d }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 趋势图与地区分布 -->
+  <div class="grid grid-2 gap-4">
+    <!-- 趋势图 -->
+    <div class="card">
+      <h2 class="card-header" style="font-size:15px; margin:0 0 8px;">近 30 天趋势</h2>
+      <div class="card-body">
+        <svg viewBox="0 0 560 110" width="100%" height="110" role="img" aria-label="近30天新增与计算机可报趋势" class="trend-svg">
+          <polyline fill="none" stroke="#1d4ed8" stroke-width="2" points="{{ m.new_points.points }}"></polyline>
+          <polyline fill="none" stroke="#059669" stroke-width="1.5" stroke-dasharray="4 3" points="{{ m.match_points.points }}"></polyline>
+        </svg>
+        <p class="muted text-sm">蓝实线 = 每日新增（峰值 {{ m.new_points.max }}）· 绿虚线 = 计算机可报（峰值 {{ m.match_points.max }}）· 覆盖 {{ m.trend_days }} 天</p>
+      </div>
+    </div>
+
+    <!-- 地区分布 -->
+    <div class="card">
+      <h2 class="card-header" style="font-size:15px; margin:0 0 8px;">地区分布（Top 8）</h2>
+      <div class="card-body">
+        <div class="overflow-x-auto">
+          <table class="data" style="width:100%;font-size:13px;">
+            <thead>
+              <tr>
+                <th align="left">地区</th>
+                <th align="right">在报</th>
+                <th align="right">计算机可报</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in m.by_region %}
+              <tr>
+                <td>{{ r.region }}</td>
+                <td align="right">{{ r.total }}</td>
+                <td align="right">{{ r.match_count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

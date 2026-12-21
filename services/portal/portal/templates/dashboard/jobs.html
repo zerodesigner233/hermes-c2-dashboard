@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}岗位筛选 · hermes portal{% endblock %}
+{% block content %}
+<h1>岗位筛选</h1>
+<div class="tabs">
+  <a href="/dashboard">概览</a>
+  <a href="/dashboard/jobs" class="on">岗位筛选</a>
+  <a href="/dashboard/criteria">口径说明</a>
+</div>
+
+<form class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end"
+      hx-get="/dashboard/jobs" hx-target="#jobs-table" hx-push-url="true" hx-swap="innerHTML">
+  <label>地区
+    <select name="region">
+      <option value="">全部</option>
+      {% for r in regions %}<option value="{{ r }}" {{ 'selected' if f.region == r else '' }}>{{ r }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>应届
+    <select name="fresh">
+      <option value="">不限</option>
+      <option value="1" {{ 'selected' if f.fresh == 1 else '' }}>应届可报</option>
+      <option value="0" {{ 'selected' if f.fresh == 0 else '' }}>不限应届</option>
+    </select>
+  </label>
+  <label>学历
+    <select name="degree">
+      <option value="">不限</option>
+      <option value="1" {{ 'selected' if f.degree == 1 else '' }}>本科可报</option>
+      <option value="0" {{ 'selected' if f.degree == 0 else '' }}>本科不可报</option>
+    </select>
+  </label>
+  <label>专业
+    <select name="major_mode">
+      <option value="any" {{ 'selected' if f.major_mode == 'any' else '' }}>全部</option>
+      <option value="cs" {{ 'selected' if f.major_mode == 'cs' else '' }}>计算机类可报</option>
+      <option value="unlimited" {{ 'selected' if f.major_mode == 'unlimited' else '' }}>专业不限</option>
+    </select>
+  </label>
+  <label>每页
+    <select name="page_size">
+      {% for n in (10, 20, 50) %}<option value="{{ n }}" {{ 'selected' if res.page_size == n else '' }}>{{ n }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="btn" type="submit">筛选</button>
+  {% if role in ('user', 'admin') %}
+  <a href="/dashboard/export.csv?{{ qs }}" class="tag" title="导出当前筛选（export 权限：user/admin）">导出 CSV ↓</a>
+  {% endif %}
+</form>
+
+<div id="jobs-table" class="card" style="margin-top:10px">
+  {% include "dashboard/_jobs_table.html" %}
+</div>
+{% endblock %}

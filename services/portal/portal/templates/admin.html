@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}管理台 · hermes portal{% endblock %}
+{% block content %}
+<h1>管理台</h1>
+<div class="tabs">
+  <a href="/admin" class="{{ 'on' if section == 'overview' else '' }}">概览</a>
+  <a href="/admin/orders" class="{{ 'on' if section == 'orders' else '' }}">订单</a>
+</div>
+{% if section == 'orders' %}
+<div class="card">
+  {% if orders %}
+  <div style="overflow-x:auto">
+  <table style="width:100%;border-collapse:collapse;font-size:13px">
+    <tr><th align="left">订单号</th><th align="left">用户</th><th align="left">商品</th><th align="right">金额(分)</th><th align="left">状态</th><th align="left">创建</th></tr>
+    {% for o in orders %}
+    <tr><td>{{ o.order_no }}</td><td>{{ o.user_id }}</td><td>{{ o.product_id }}</td><td align="right">{{ o.amount_cents }}</td><td>{{ o.state }}</td><td>{{ o.created_at }}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="muted">手动确认 <code>POST /admin/orders/{order_no}/confirm</code> · 退款 <code>POST /admin/orders/{order_no}/refund</code>（orders:manage）</p>
+  {% else %}
+  <p class="muted">暂无订单。下单 <code>POST /store/orders</code> · 回调 <code>POST /store/payments/webhook</code>。</p>
+  {% endif %}
+</div>
+{% else %}
+<div class="grid">
+  <div class="card"><h2>订单</h2><p class="muted">查看与手动确认 / 退款标记。</p><a href="/admin/orders">订单列表 →</a></div>
+  <div class="card"><h2>死信重放</h2><p class="muted">ingest /ops/replay（ops:replay）· 待 PT-04 接入。</p></div>
+  <div class="card"><h2>评测</h2><p class="muted">copilot /eval/run（eval:run）· 待 PT-04 接入。</p></div>
+</div>
+{% endif %}
+{% endblock %}

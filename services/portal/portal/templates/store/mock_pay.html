@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}沙箱支付确认 · {{ order.order_no }} · hermes portal{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="面包屑">
+  <a href="/">首页</a><span>/</span>
+  <a href="/store">商店</a><span>/</span>
+  <span>沙箱支付 · {{ order.order_no }}</span>
+</nav>
+
+<h1>沙箱支付确认</h1>
+
+<ol class="steps" aria-label="购买流程">
+  <li class="done"><span class="step-num">✓</span>已创建订单</li>
+  <li class="{{ 'done' if order.state in ('PAID', 'DELIVERED') else 'current' }}"><span class="step-num">{{ '✓' if order.state in ('PAID', 'DELIVERED') else '2' }}</span>沙箱支付确认</li>
+  <li class="{{ 'done' if order.state == 'DELIVERED' else '' }}"><span class="step-num">{{ '✓' if order.state == 'DELIVERED' else '3' }}</span>下载交付</li>
+</ol>
+
+{% if error_message %}
+<div class="alert alert-err" data-testid="pay-error">
+  <strong>操作未执行（{{ error_code or 'ERROR' }}）</strong>
+  <span>{{ error_message }}</span>
+</div>
+{% endif %}
+
+{% if outcome_note %}
+<div class="alert alert-warn" data-testid="pay-outcome-note">
+  <strong>{{ outcome_title or '支付状态已更新' }}</strong>
+  <span>{{ outcome_note }}</span>
+</div>
+{% endif %}
+
+<div class="card" data-testid="mock-pay-card">
+  <div class="tags">
+    <span class="tag">{{ order.order_no }}</span>
+    {% if order.state == 'PENDING_PAYMENT' %}
+      <span class="badge badge-warn" data-testid="order-state">待支付 · {{ order.state }}</span>
+    {% elif order.state in ('PAID', 'DELIVERED') %}
+      <span class="badge badge-ok" data-testid="order-state">已完成 · {{ order.state }}</span>
+    {% else %}
+      <span class="badge badge-err" data-testid="order-state">{{ order.state }}</span>
+    {% endif %}
+    <span class="badge badge-accent">沙箱 · 无真实扣款</span>
+  </div>
+
+  <dl class="kv">
+    <dt>订单号</dt><dd><code>{{ order.order_no }}</code></dd>
+    <dt>商品</dt><dd>{{ product.name if product else order.product_id }}</dd>
+    <dt>应付金额</dt><dd class="price-sm">¥{{ '%.2f'|format(order.amount_cents / 100) }}</dd>
+    <dt>买家</dt><dd>{{ order.user_id }}</dd>
+    <dt>创建时间</dt><dd>{{ order.created_at }}</dd>
+  </dl>
+
+  {% if order.state == 'PENDING_PAYMENT' %}
+    <div class="alert">
+      <strong>沙箱确认说明</strong>
+      <span>点击下方按钮后，服务端会以 <code>HMAC-SHA256</code> 签名调用与正式支付完全相同的幂等回调逻辑（<code>event_id={{ event_id }}</code>）。</span>
+    </div>
+    <div class="actions">
+      <form method="post" action="/store/mock-pay/{{ order.order_no }}/confirm">
+        <input type="hidden" name="outcome" value="paid">
+        <input type="hidden" name="event_id" value="{{ event_id }}">
+        <button class="btn btn-ok" type="submit" data-testid="btn-sandbox-pay-success">确认支付成功（沙箱）</button>
+      </form>
+      <form method="post" action="/store/mock-pay/{{ order.order_no }}/confirm">
+        <input type="hidden" name="outcome" value="failed">
+        <input type="hidden" name="event_id" value="{{ event_id }}_fail">
+        <button class="btn btn-danger" type="submit" data-testid="btn-sandbox-pay-fail">模拟支付失败</button>
+      </form>
+      <a class="btn btn-secondary" href="/store/orders/{{ order.order_no }}">查看订单详情</a>
+    </div>
+  {% elif order.state in ('PAID', 'DELIVERED') %}
+    <div class="alert alert-ok">
+      <strong>该订单已支付</strong>
+      <span>为保障安全，下载令牌明文仅在首次发货响应中展示一次；若需重验幂等性，可前往订单详情或联系管理员。</span>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/store/orders/{{ order.order_no }}">查看订单详情 →</a>
+      <a class="btn btn-secondary" href="/store">返回商店</a>
+    </div>
+  {% else %}
+    <div class="alert alert-warn">
+      <strong>订单当前状态为 {{ order.state }}，无法继续支付</strong>
+      <span>若需购买，请返回商品页重新下单。</span>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/store/products/{{ order.product_id }}">重新查看商品</a>
+      <a class="btn btn-secondary" href="/store/orders/{{ order.order_no }}">查看订单详情</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

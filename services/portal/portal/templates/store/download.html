@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ '下载失效' if error_code else '下载交付' }} · hermes portal{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="面包屑">
+  <a href="/">首页</a><span>/</span>
+  <a href="/store">商店</a><span>/</span>
+  <span>{{ '下载链接失效' if error_code else '下载交付' }}</span>
+</nav>
+
+{% if error_code %}
+  <h1>下载链接已失效</h1>
+  <div class="card" data-testid="token-error" data-error-code="{{ error_code }}">
+    <div class="tags">
+      <span class="badge badge-err">{{ http_status }} · {{ error_code }}</span>
+    </div>
+    <div class="alert alert-err">
+      <strong>{{ error_title }}</strong>
+      <span>{{ error_message }}</span>
+    </div>
+    <dl class="kv">
+      <dt>排查建议</dt>
+      <dd>
+        {% if error_code == 'TOKEN_EXPIRED' %}
+          令牌默认有效期为 72 小时，过期后无法恢复。请返回商品页重新下单或联系管理员核查。
+        {% elif error_code == 'TOKEN_REVOKED' %}
+          订单退款或管理员撤销会导致令牌立即失效。若属误操作，请联系管理员。
+        {% elif error_code == 'TOKEN_LIMIT' %}
+          每个令牌最多允许下载 5 次，已达上限。如需重新获取文件，请联系管理员处理。
+        {% else %}
+          请检查下载链接是否完整（未截断或多了空格），或返回商店重新浏览。
+        {% endif %}
+      </dd>
+    </dl>
+    <div class="actions">
+      <a class="btn" href="/store">返回数字商店</a>
+      <a class="btn btn-secondary" href="/cases">查看作品案例</a>
+    </div>
+  </div>
+{% else %}
+  <h1>支付成功 · 下载交付</h1>
+
+  <ol class="steps" aria-label="购买流程">
+    <li class="done"><span class="step-num">✓</span>已创建订单</li>
+    <li class="done"><span class="step-num">✓</span>沙箱支付完成</li>
+    <li class="current"><span class="step-num">3</span>下载文件</li>
+  </ol>
+
+  {% if duplicate %}
+    <div class="alert alert-warn" data-testid="replay-banner">
+      <strong>幂等重放已拦截（duplicate=true，fulfilled=false）</strong>
+      <span>事件 <code>{{ event_id }}</code> 此前已处理过，系统未重复发货，也未签发新令牌（下载令牌总数保持唯一）。</span>
+    </div>
+  {% else %}
+    <div class="alert alert-ok" data-testid="fulfill-banner">
+      <strong>订单已发货（DELIVERED）</strong>
+      <span>请立即保存下方下载链接：出于安全考虑，令牌明文<strong>仅本次展示</strong>，数据库只存 <code>sha256</code> 哈希。</span>
+    </div>
+  {% endif %}
+
+  <div class="card" data-testid="download-ready">
+    <div class="tags">
+      <span class="tag">{{ order.order_no }}</span>
+      <span class="badge badge-ok" data-testid="order-state">{{ order.state }}</span>
+      {% if duplicate %}
+        <span class="badge badge-warn">重放响应</span>
+      {% endif %}
+    </div>
+
+    <dl class="kv">
+      <dt>订单号</dt><dd><code>{{ order.order_no }}</code></dd>
+      <dt>商品</dt><dd>{{ product.name if product else order.product_id }}</dd>
+      <dt>支付金额</dt><dd>¥{{ '%.2f'|format(order.amount_cents / 100) }}</dd>
+      <dt>事件 ID</dt><dd><code>{{ event_id }}</code></dd>
+      <dt>有效规则</dt><dd>72 小时内有效 · 最多下载 5 次 · 退款自动撤销</dd>
+    </dl>
+
+    {% if download_url %}
+      <label class="muted" for="dl-link">一次性下载链接（仅当前页可见）</label>
+      <div class="token-box">
+        <input id="dl-link" type="text" readonly value="{{ download_url }}" aria-label="下载链接">
+        <a class="btn btn-ok" href="{{ download_url }}" data-testid="btn-download-file">立即下载文件 ↓</a>
+      </div>
+    {% endif %}
+
+    <div class="actions">
+      <form method="post" action="/store/mock-pay/{{ order.order_no }}/confirm">
+        <input type="hidden" name="outcome" value="paid">
+        <input type="hidden" name="event_id" value="{{ event_id }}">
+        <button class="btn btn-secondary" type="submit" data-testid="btn-replay-webhook">重放同一回调事件（验证幂等）</button>
+      </form>
+      <a class="btn btn-secondary" href="/store/orders/{{ order.order_no }}">查看订单详情</a>
+      <a class="btn btn-secondary" href="/store">返回商店</a>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

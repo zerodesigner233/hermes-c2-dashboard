@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}作品案例 · hermes portal{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto">
+  <header class="mb-6">
+    <h1 class="page-title">作品案例</h1>
+    <p class="lead">围绕 AI 问答、数据仓库、音频工程三条主线构建的可验证工程作品（公开浏览，无外部 CDN）。</p>
+  </header>
+
+  <!-- 案例网格 -->
+  <div class="cases-grid grid grid-3" style="gap: 20px;">
+    {% for c in cases %}
+    <article class="case-card card">
+      <div class="case-header">
+        <span class="case-tag">{{ c.code }}</span>
+        <span class="tag">{{ c.track }}</span>
+      </div>
+      <h2 class="case-title"><a href="/cases/{{ c.slug }}" style="text-decoration:none;color:inherit;">{{ c.title }}</a></h2>
+      <p class="case-summary">{{ c.summary }}</p>
+      <div class="case-tags">
+        {% for t in c.stack %}
+        <span class="tag">{{ t }}</span>
+        {% endfor %}
+      </div>
+      <p class="case-metrics">关键指标：{{ c.metric_highlight }}</p>
+      <div class="case-footer">
+        <a href="/cases/{{ c.slug }}" class="btn btn-primary">查看详情 →</a>
+        {% if c.entry_href %}
+        <a href="{{ c.entry_href }}" class="btn btn-secondary">{{ c.entry_label }}</a>
+        {% endif %}
+      </div>
+    </article>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-state-icon">🎨</div>
+      <h3 style="margin: 8px 0 4px;">暂无作品案例</h3>
+      <p class="muted" style="font-size: 13px;">暂无可展示的作品案例，请稍后再来或前往<a href="/store">数字商店</a>了解产品。</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

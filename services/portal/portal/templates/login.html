@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}登录 · hermes portal{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto py-8">
+  <div class="card" style="max-width: 360px; padding: 40px 32px;">
+    <h1 class="page-title" style="text-align: center; margin: 0 0 24px; font-size: 24px;">登录</h1>
+
+    {% if error %}
+    <div class="alert alert-err" style="margin: 0 0 20px; padding: 10px 14px;">
+      <span>用户名或密码错误，请重试。</span>
+    </div>
+    {% endif %}
+
+    <form class="stack" method="post" action="/login">
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <label>用户名 <input name="username" autocomplete="username" required style="width: 100%; padding: 12px 14px;"></label>
+
+      <label>密码 <input name="password" type="password" autocomplete="current-password" required style="width: 100%; padding: 12px 14px;"></label>
+
+      <div class="actions" style="gap: 8px; margin-top: 16px;">
+        <button class="btn btn-primary w-full" type="submit">登录</button>
+        <a href="/store" class="btn btn-secondary w-full">返回商店</a>
+      </div>
+    </form>
+
+    <p class="muted text-center" style="margin-top: 20px; font-size: 12px;">
+      开发账号（HERMES_PORTAL_USERS 可覆盖）：<code>admin / user / viewer</code>
+    </p>
+  </div>
+</div>
+{% endblock %}

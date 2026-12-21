@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}订单 {{ order.order_no }} · hermes portal{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="面包屑">
+  <a href="/">首页</a><span>/</span>
+  <a href="/store">商店</a><span>/</span>
+  <span>订单 {{ order.order_no }}</span>
+</nav>
+
+<h1>订单详情</h1>
+
+<ol class="steps" aria-label="订单进度">
+  <li class="done"><span class="step-num">✓</span>创建订单</li>
+  <li class="{{ 'done' if order.state in ('PAID', 'DELIVERED', 'REFUND_REQUESTED', 'REFUNDED') else ('current' if order.state == 'PENDING_PAYMENT' else '') }}"><span class="step-num">{{ '✓' if order.state in ('PAID', 'DELIVERED', 'REFUND_REQUESTED', 'REFUNDED') else '2' }}</span>支付确认</li>
+  <li class="{{ 'done' if order.state == 'DELIVERED' else '' }}"><span class="step-num">{{ '✓' if order.state == 'DELIVERED' else '3' }}</span>下载交付</li>
+</ol>
+
+<div class="card" data-testid="order-detail">
+  <div class="tags">
+    <span class="tag">{{ order.order_no }}</span>
+    {% if order.state == 'DELIVERED' %}
+      <span class="badge badge-ok" data-testid="order-state">已发货 · DELIVERED</span>
+    {% elif order.state == 'PAID' %}
+      <span class="badge badge-ok" data-testid="order-state">已支付 · PAID</span>
+    {% elif order.state == 'PENDING_PAYMENT' %}
+      <span class="badge badge-warn" data-testid="order-state">待支付 · PENDING_PAYMENT</span>
+    {% elif order.state == 'REFUND_REQUESTED' %}
+      <span class="badge badge-warn" data-testid="order-state">退款中 · REFUND_REQUESTED</span>
+    {% else %}
+      <span class="badge badge-err" data-testid="order-state">{{ order.state }}</span>
+    {% endif %}
+  </div>
+
+  <dl class="kv">
+    <dt>订单号</dt><dd><code>{{ order.order_no }}</code></dd>
+    <dt>商品</dt><dd>{{ product.name if product else order.product_id }}（<code>{{ order.product_id }}</code>）</dd>
+    <dt>金额</dt><dd>¥{{ '%.2f'|format(order.amount_cents / 100) }}</dd>
+    <dt>买家</dt><dd>{{ order.user_id }}</dd>
+    <dt>创建时间</dt><dd>{{ order.created_at }}</dd>
+    <dt>支付时间</dt><dd>{{ order.paid_at or '—' }}</dd>
+    <dt>发货时间</dt><dd>{{ order.delivered_at or '—' }}</dd>
+  </dl>
+
+  {% if order.state == 'PENDING_PAYMENT' %}
+    <div class="actions">
+      <a class="btn btn-ok" href="/store/mock-pay/{{ order.order_no }}">前往沙箱支付 →</a>
+      <a class="btn btn-secondary" href="/store">返回商店</a>
+    </div>
+  {% elif order.state == 'REFUNDED' %}
+    <div class="alert alert-err">
+      <strong>订单已退款</strong>
+      <span>关联的下载令牌已自动撤销，使用原下载链接会提示已失效（410 TOKEN_REVOKED）。</span>
+    </div>
+    <div class="actions">
+      <a class="btn btn-secondary" href="/store">返回商店</a>
+    </div>
+  {% else %}
+    <div class="alert">
+      <strong>下载令牌说明</strong>
+      <span>系统仅保存令牌的 <code>sha256</code> 哈希，明文只在首次支付完成页面展示一次（72 小时有效 / 最多 5 次下载）。</span>
+    </div>
+    <div class="actions">
+      <a class="btn btn-secondary" href="/store">返回商店</a>
+      <a class="btn btn-secondary" href="/cases">查看作品案例</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

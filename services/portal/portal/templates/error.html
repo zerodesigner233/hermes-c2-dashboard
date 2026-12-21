@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} · hermes portal{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto py-8 text-center">
+  <div class="empty-state" style="width: 80px; height: 80px; margin: 0 auto 24px; opacity: 0.5;">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin: 0 auto;">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="15" y1="9" x2="9" y2="15"/>
+      <line x1="9" y1="9" x2="15" y2="15"/>
+    </svg>
+  </div>
+
+  <h1 class="page-title" style="font-size: 42px; line-height: 1.2; margin-bottom: 16px;">{{ code }}</h1>
+  <p class="muted" style="font-size: 16px; max-width: 400px; margin: 0 auto 32px;">{{ title }}</p>
+
+  <div class="actions">
+    <a href="/" class="btn btn-primary" style="font-size: 14px;">返回首页</a>
+    <a href="/login" class="btn btn-secondary" style="font-size: 14px;">重新登录</a>
+  </div>
+</div>
+{% endblock %}

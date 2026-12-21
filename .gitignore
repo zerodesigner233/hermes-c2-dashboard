@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+
+# 本地数据 / 运行产物
+data/
+*.db
+*.duckdb
+*.sqlite
+
+# Rust
+target/
+**/target/
+
+# 环境
+.env
+.env.local
+
+# 临时
+*.bak
+*.tmp
+
+# audio_analyzer 回归产物（样本/报告，可重跑生成）
+services/audio_analyzer/regression/out/
+
+# dbt 运行日志
+services/warehouse/logs/
+
+# AU-07 构建产物需要入库（manifest 可复算）
+!services/plugins_kb/data/
+!services/plugins_kb/data/**
+
+# 交付物路径 tests/acceptance/data 需要入库（上面的 data/ 规则本意是本地运行数据）
+!tests/acceptance/
+!tests/acceptance/data/
+!tests/acceptance/data/**

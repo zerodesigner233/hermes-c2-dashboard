@@ -1,0 +1,483 @@
+{
+  "version": "v1",
+  "generated_by": "DES-02 / services/portal/contracts/gen_permission_matrix.py",
+  "source_of_truth": "platform/hermes_platform/rbac.py (Role / Permission / ROLE_PERMISSIONS)",
+  "roles": [
+    "anonymous",
+    "viewer",
+    "user",
+    "admin"
+  ],
+  "role_permissions": {
+    "viewer": [
+      "query"
+    ],
+    "user": [
+      "export",
+      "query"
+    ],
+    "admin": [
+      "admin",
+      "eval:run",
+      "export",
+      "ops:replay",
+      "orders:manage",
+      "query"
+    ]
+  },
+  "permissions": [
+    "admin",
+    "eval:run",
+    "export",
+    "ops:replay",
+    "orders:manage",
+    "query"
+  ],
+  "notes": [
+    "anonymous = 无会话；auth=session 的端点在匿名时 401（TST-02 断言 401/403 均可，以本表为准）",
+    "session+owner：user 只能访问自己的订单，非 owner 的 user 期望 403",
+    "hmac / token：不走会话，用签名/令牌校验替代（公开可调用）",
+    "permission 为 null 的端点不做 RBAC 检查（public / healthz / 登录 / 回调 / 下载）"
+  ],
+  "endpoints": [
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/",
+      "permission": null,
+      "min_role": null,
+      "auth": "public",
+      "expected_status": {
+        "anonymous": 200,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/healthz",
+      "permission": null,
+      "min_role": null,
+      "auth": "public",
+      "expected_status": {
+        "anonymous": 200,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/login",
+      "permission": null,
+      "min_role": null,
+      "auth": "public",
+      "expected_status": {
+        "anonymous": 200,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "POST",
+      "path": "/login",
+      "permission": null,
+      "min_role": null,
+      "auth": "public",
+      "expected_status": {
+        "anonymous": 302,
+        "viewer": 302,
+        "user": 302,
+        "admin": 302
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/metrics",
+      "permission": "admin",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/dashboard",
+      "permission": "query",
+      "min_role": "viewer",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/dashboard/jobs",
+      "permission": "query",
+      "min_role": "viewer",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/dashboard/criteria",
+      "permission": "query",
+      "min_role": "viewer",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/dashboard/export.csv",
+      "permission": "export",
+      "min_role": "user",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/store",
+      "permission": null,
+      "min_role": null,
+      "auth": "public",
+      "expected_status": {
+        "anonymous": 200,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/store/products/{id}",
+      "permission": null,
+      "min_role": null,
+      "auth": "public",
+      "expected_status": {
+        "anonymous": 200,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "POST",
+      "path": "/store/orders",
+      "permission": "query",
+      "min_role": "user",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 201,
+        "admin": 201
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/store/orders/{order_no}",
+      "permission": "query",
+      "min_role": "user",
+      "auth": "session+owner",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "POST",
+      "path": "/store/payments/webhook",
+      "permission": null,
+      "min_role": null,
+      "auth": "hmac",
+      "expected_status": {
+        "anonymous": 200,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/store/download/{token}",
+      "permission": null,
+      "min_role": null,
+      "auth": "token",
+      "expected_status": {
+        "anonymous": 200,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/admin",
+      "permission": "admin",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "GET",
+      "path": "/admin/orders",
+      "permission": "orders:manage",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "POST",
+      "path": "/admin/orders/{order_no}/confirm",
+      "permission": "orders:manage",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    },
+    {
+      "service": "portal",
+      "method": "POST",
+      "path": "/admin/orders/{order_no}/refund",
+      "permission": "orders:manage",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    },
+    {
+      "service": "ingest",
+      "method": "GET",
+      "path": "/healthz",
+      "permission": null,
+      "min_role": null,
+      "auth": "public",
+      "expected_status": {
+        "anonymous": 200,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "ingest",
+      "method": "GET",
+      "path": "/metrics",
+      "permission": "admin",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    },
+    {
+      "service": "ingest",
+      "method": "GET",
+      "path": "/jobs",
+      "permission": "query",
+      "min_role": "viewer",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "ingest",
+      "method": "GET",
+      "path": "/stats",
+      "permission": "query",
+      "min_role": "viewer",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "ingest",
+      "method": "GET",
+      "path": "/reports/latest",
+      "permission": "query",
+      "min_role": "viewer",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "ingest",
+      "method": "POST",
+      "path": "/ops/replay",
+      "permission": "ops:replay",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    },
+    {
+      "service": "ingest",
+      "method": "POST",
+      "path": "/ops/reindex",
+      "permission": "ops:replay",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    },
+    {
+      "service": "copilot",
+      "method": "GET",
+      "path": "/healthz",
+      "permission": null,
+      "min_role": null,
+      "auth": "public",
+      "expected_status": {
+        "anonymous": 200,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "copilot",
+      "method": "GET",
+      "path": "/metrics",
+      "permission": "admin",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    },
+    {
+      "service": "copilot",
+      "method": "GET",
+      "path": "/tools",
+      "permission": "query",
+      "min_role": "viewer",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "copilot",
+      "method": "POST",
+      "path": "/ask",
+      "permission": "query",
+      "min_role": "viewer",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 200,
+        "user": 200,
+        "admin": 200
+      }
+    },
+    {
+      "service": "copilot",
+      "method": "POST",
+      "path": "/eval/run",
+      "permission": "eval:run",
+      "min_role": "admin",
+      "auth": "session",
+      "expected_status": {
+        "anonymous": 401,
+        "viewer": 403,
+        "user": 403,
+        "admin": 200
+      }
+    }
+  ],
+  "summary": {
+    "endpoint_count": 31,
+    "roles": 4,
+    "cells": 124
+  }
+}

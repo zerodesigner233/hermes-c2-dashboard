@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}hermes portal{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">
+    <span class="brand-icon">H</span>
+    hermes portal
+  </a>
+  <nav aria-label="主导航" class="header-nav">
+    <a href="/cases" class="{{ 'active' if active == 'cases' else '' }}">作品</a>
+    <a href="/dashboard" class="{{ 'active' if active == 'dashboard' else '' }}">看板</a>
+    <a href="/store" class="{{ 'active' if active == 'store' else '' }}">商店</a>
+    {% if role == 'admin' %}<a href="/admin" class="{{ 'active' if active == 'admin' else '' }}">管理</a>{% endif %}
+    {% if user %}
+      <span class="tag">{{ user }} · {{ role }}</span>
+      <form method="post" action="/logout"><button class="link" type="submit">退出</button></form>
+    {% else %}
+      <a href="/login" class="{{ 'active' if active == 'login' else '' }}">登录</a>
+    {% endif %}
+  </nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>hermes portal v{{ version }} · 无外部 CDN 离线可展示（PT-04）</footer>
+</body>
+</html>

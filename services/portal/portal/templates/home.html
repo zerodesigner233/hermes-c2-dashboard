@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}hermes portal · 首页{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto">
+  <header class="mb-6">
+    <h1 class="page-title">hermes 情报平台</h1>
+    <p class="lead muted">招聘情报看板（C2）+ 数字作品商店（C1），一套 RBAC / 会话 / 审计 / metrics。</p>
+  </header>
+
+  <div class="grid grid-2">
+    <!-- 作品案例卡片 -->
+    <article class="card case-card">
+      <div class="case-header">
+        <h2>🧭 作品案例</h2>
+        <span class="badge badge-accent">公开浏览</span>
+      </div>
+      <p class="muted">精选展示各类作品案例，支持筛选和搜索。</p>
+      <a href="/cases" class="btn btn-primary w-full mt-4">查看案例 →</a>
+    </article>
+
+    <!-- 数据看板卡片 -->
+    <article class="card case-card">
+      <div class="case-header">
+        <h2>📊 数据看板</h2>
+        <span class="badge badge-ok">需登录</span>
+      </div>
+      <p class="muted">在报岗位、筛选、口径页（需登录 · viewer 起）。</p>
+      <a href="/dashboard" class="btn btn-secondary w-full mt-4">进入看板 →</a>
+    </article>
+
+    <!-- 数字商店卡片 -->
+    <article class="card case-card">
+      <div class="case-header">
+        <h2>🛒 数字商店</h2>
+        <span class="badge badge-warn">公开浏览</span>
+      </div>
+      <p class="muted">作品展示、下单、沙箱支付、下载（公开浏览）。</p>
+      <a href="/store" class="btn btn-primary w-full mt-4">进入商店 →</a>
+    </article>
+
+    <!-- 管理台卡片 -->
+    {% if role == 'admin' %}
+    <article class="card case-card">
+      <div class="case-header">
+        <h2>🛠 管理台</h2>
+        <span class="badge badge-err">仅 admin</span>
+      </div>
+      <p class="muted">订单管理、死信重放、评测（仅 admin）。</p>
+      <a href="/admin" class="btn btn-danger w-full mt-4">进入管理台 →</a>
+    </article>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+pythonpath = ["platform", "services/warehouse", "services/copilot", "services/audio_analyzer"]
+testpaths = [
+  "platform/hermes_platform/tests",
+  "services/warehouse/hermes_warehouse/tests",
+  "services/copilot/hermes_copilot/tests",
+]

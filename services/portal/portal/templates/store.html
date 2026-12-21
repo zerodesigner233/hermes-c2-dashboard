@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}数字商店 · hermes portal{% endblock %}
+{% block content %}
+<h1>数字作品商店</h1>
+{% if product %}
+<div class="card">
+  <h2>{{ product.name }}</h2>
+  <p class="muted">商品编号：{{ product.product_id }} · 价格：¥{{ '%.2f'|format(product.price_cents / 100) }}</p>
+  <p class="muted">下单：<code>POST /store/orders {"product_id": "{{ product.product_id }}"}</code>（需登录，user 起）。</p>
+</div>
+{% elif products %}
+<div class="grid">
+  {% for p in products %}
+  <div class="card">
+    <h2>{{ p.name }}</h2>
+    <p class="muted">¥{{ '%.2f'|format(p.price_cents / 100) }} · {{ p.product_id }}</p>
+    <a href="/store/products/{{ p.product_id }}">查看商品 →</a>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="grid">
+  <div class="card"><h2>商品列表</h2><p class="muted">暂无上架商品。</p></div>
+</div>
+{% endif %}
+{% endblock %}

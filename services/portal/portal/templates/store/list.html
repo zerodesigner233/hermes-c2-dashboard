@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}数字商店 · hermes portal{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto">
+  <header class="mb-6">
+    <h1 class="page-title">数字商店</h1>
+    <p class="muted">作品展示、下单、沙箱支付、下载（公开浏览）。</p>
+  </header>
+
+  <ol class="steps" aria-label="购买流程">
+    <li class="current"><span class="step-num">1</span>选择商品</li>
+    <li><span class="step-num">2</span>沙箱支付确认</li>
+    <li><span class="step-num">3</span>下载交付</li>
+  </ol>
+
+  {% if products %}
+  <!-- 产品网格 -->
+  <div class="products-grid grid grid-3" data-testid="product-list" style="gap: 16px;">
+    {% for p in products %}
+    <article class="product-card card" data-testid="product-card-{{ p.product_id }}">
+      <div class="product-body">
+        <span class="tag">{{ p.product_id }}</span>
+        <h3 class="product-name" style="font-size: 14px; margin: 8px 0 4px;">
+          <a href="/store/products/{{ p.product_id }}" style="text-decoration: none; color: inherit;">{{ p.name }}</a>
+        </h3>
+        <p class="product-desc muted" style="font-size: 12px; margin: 0 0 8px;">数字交付 · 支付后签发一次性下载链接（72h 有效，最多 5 次）。</p>
+        <div class="product-footer">
+          <span class="product-price price-sm">¥{{ '%.2f'|format(p.price_cents / 100) }}</span>
+          <a href="/store/products/{{ p.product_id }}" class="btn btn-primary btn-sm">查看详情 →</a>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card empty-state" data-testid="product-empty">
+    <div class="empty-state-icon">📦</div>
+    <h3 style="margin: 8px 0 4px;">暂无上架商品</h3>
+    <p class="muted" style="font-size: 13px;">当前商店没有可购买的商品，请稍后再来或前往<a href="/cases">作品案例</a>了解项目。</p>
+  </div>
+  {% endif %}
+
+  <div class="card" style="margin-top: 16px;">
+    <h2 style="font-size: 13px; margin: 0 0 8px;">交付与安全说明</h2>
+    <ul class="list-check muted" style="font-size: 12px;">
+      <li>支付回调采用 HMAC-SHA256 验签与四层幂等去重，重复回调不会重复发货。</li>
+      <li>下载令牌数据库仅保存 <code>sha256</code> 哈希，明文只在交付页展示一次。</li>
+      <li>订单退款后，关联下载令牌自动撤销并提示失效原因。</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

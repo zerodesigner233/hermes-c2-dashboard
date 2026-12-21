@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name if product else '商品不存在' }} · 数字商店 · hermes portal{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto">
+  <nav class="breadcrumb" aria-label="面包屑">
+    <a href="/">首页</a><span>/</span>
+    <a href="/store">商店</a><span>/</span>
+    <span>{{ product.name if product else product_id }}</span>
+  </nav>
+
+  {% if product %}
+  <h1 class="page-title" style="margin: 20px 0 16px;">{{ product.name }}</h1>
+
+  <div class="card product-detail">
+    <!-- 产品标签 -->
+    <div class="tags">
+      <span class="tag">编号：{{ product.product_id }}</span>
+      {% if product.active %}
+        <span class="badge badge-ok">在售</span>
+      {% else %}
+        <span class="badge badge-warn">已下架</span>
+      {% endif %}
+      <span class="badge badge-accent">沙箱商品</span>
+    </div>
+
+    <!-- 价格 -->
+    <p class="price" style="font-size: 28px; margin: 12px 0;">¥{{ '%.2f'|format(product.price_cents / 100) }}</p>
+
+    <!-- 关键信息列表 -->
+    <dl class="kv">
+      <dt>交付方式</dt><dd>支付确认后即时签发临时下载令牌</dd>
+      <dt>有效期</dt><dd>72 小时（到期自动失效并返回 410）</dd>
+      <dt>下载限制</dt><dd>最多 5 次（超限返回 429）</dd>
+      <dt>支付说明</dt><dd>沙箱确认页模拟 HMAC 回调，不产生真实扣款</dd>
+    </dl>
+
+    {% if not product.active %}
+    <div class="alert alert-warn" style="margin: 16px 0;">
+      <strong>该商品已下架</strong>
+      <span>当前暂不可下单，请返回商店查看其他商品。</span>
+    </div>
+    <div class="actions">
+      <a class="btn btn-secondary" href="/store">← 返回商品列表</a>
+    </div>
+    {% elif user and role in ('user', 'admin') %}
+    <form method="post" action="/store/orders" class="actions">
+      <input type="hidden" name="product_id" value="{{ product.product_id }}">
+      <button class="btn btn-primary" type="submit" data-testid="btn-create-order">立即下单（沙箱）</button>
+      <a class="btn btn-secondary" href="/store">← 返回商店</a>
+    </form>
+    {% elif user %}
+    <div class="alert alert-warn" style="margin: 16px 0;">
+      <strong>当前角色为 {{ role }}，无下单权限</strong>
+      <span>下单需要 <code>user</code> 或 <code>admin</code> 角色，请切换账号后重试。</span>
+    </div>
+    <div class="actions">
+      <a class="btn btn-secondary" href="/store">← 返回商店</a>
+    </div>
+    {% else %}
+    <div class="alert" style="margin: 16px 0;">
+      <strong>登录后即可下单</strong>
+      <span>演示账号：<code>user / user123</code>（普通用户）或 <code>admin / admin123</code>（管理员）。</span>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/login?next=/store/products/{{ product.product_id }}" data-testid="btn-login-to-buy">登录后下单 →</a>
+      <a class="btn btn-secondary" href="/store">← 返回商店</a>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <h1>商品不存在</h1>
+  <div class="card product-not-found" data-testid="product-not-found">
+    <div class="alert alert-warn">
+      <strong>未找到商品：{{ product_id }}</strong>
+      <span>该商品可能已下架或链接有误。</span>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/store">返回商品列表</a>
+      <a class="btn btn-secondary" href="/cases">查看作品案例</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

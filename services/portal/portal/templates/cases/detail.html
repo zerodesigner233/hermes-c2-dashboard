@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ case.code ~ ' · ' ~ case.title if case else '案例不存在' }} · hermes portal{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto">
+  <nav class="breadcrumb" aria-label="面包屑">
+    <a href="/">首页</a><span>/</span>
+    <a href="/cases">作品案例</a><span>/</span>
+    <span>{{ case.code if case else slug }}</span>
+  </nav>
+
+  {% if case %}
+  <div class="card case-detail">
+    <!-- 案例标签 -->
+    <div class="tags">
+      <span class="badge badge-accent">{{ case.code }}</span>
+      <span class="tag">{{ case.track }}</span>
+      <span class="tag">{{ case.module_path }}</span>
+    </div>
+
+    <h1 class="case-title" style="margin: 20px 0 16px;">{{ case.title }}</h1>
+
+    <!-- 核心能力 -->
+    <h2 style="font-size: 14px; margin: 0 0 12px;">核心能力</h2>
+    <ul class="list-check" style="font-size: 13px;">
+      {% for item in case.highlights %}
+      <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+
+    <!-- 技术栈与边界 -->
+    <h2 style="font-size: 14px; margin: 16px 0 12px;">技术栈与边界</h2>
+    <div class="tags" style="gap: 6px; margin-bottom: 12px;">
+      {% for t in case.stack %}
+      <span class="tag">{{ t }}</span>
+      {% endfor %}
+    </div>
+
+    <!-- 关键信息 -->
+    <dl class="kv" style="gap: 8px;">
+      <dt>仓库模块</dt><dd><code>{{ case.module_path }}</code></dd>
+      <dt>权威契约</dt><dd><code>{{ case.contract }}</code></dd>
+      <dt>验证结果</dt><dd>{{ case.metric_highlight }}</dd>
+    </dl>
+
+    <!-- 行动按钮 -->
+    <div class="actions" style="gap: 8px; margin-top: 16px;">
+      {% if case.entry_href %}
+      <a href="{{ case.entry_href }}" class="btn btn-primary">体验入口 →</a>
+      {% endif %}
+      {% if case.store_product_id %}
+      <a href="/store/products/{{ case.store_product_id }}" class="btn btn-secondary">关联样例商品 →</a>
+      {% endif %}
+      <a href="/cases" class="btn btn-secondary">← 返回案例列表</a>
+    </div>
+  </div>
+  {% else %}
+  <h1>案例不存在</h1>
+  <div class="card case-not-found" data-testid="case-not-found">
+    <div class="alert alert-warn">
+      <strong>未找到案例：{{ slug }}</strong>
+      <span>请从案例列表选择已收录的作品（A1 / B1 / D2）。</span>
+    </div>
+    <div class="actions">
+      <a href="/cases" class="btn">返回作品案例</a>
+      <a href="/store" class="btn btn-secondary">前往数字商店</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
